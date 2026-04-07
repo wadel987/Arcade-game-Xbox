@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RETRO ARCADE — Xbox Edition</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap');
+
+  :root {
+    --neon-green: #39ff14;
+    --neon-cyan: #00ffff;
+    --neon-pink: #ff00ff;
+    --neon-yellow: #ffff00;
+    --neon-red: #ff3131;
+    --dark: #050510;
+    --darker: #020208;
+    --panel: rgba(0,255,255,0.04);
+    --border: rgba(0,255,255,0.2);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark);
+    font-family: 'Press Start 2P', monospace;
+    color: var(--neon-cyan);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.15) 2px, rgba(0,0,0,0.15) 4px);
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.7) 100%);
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  canvas { display: block; image-rendering: pixelated; }
+
+  .screen { display: none; width: 100%; height: 100vh; align-items: center; justify-content: center; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  #menu { gap: 32px; background: var(--darker); }
+
+  .logo { text-align: center; margin-bottom: 16px; animation: flicker 4s infinite; }
+  .logo-main {
+    font-size: clamp(14px, 3vw, 28px);
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px var(--neon-cyan), 0 0 30px var(--neon-cyan), 0 0 60px var(--neon-cyan);
+    letter-spacing: 4px; display: block; margin-bottom: 8px;
+  }
+  .logo-sub { font-size: clamp(7px, 1.2vw, 11px); color: var(--neon-green); text-shadow: 0 0 8px var(--neon-green); letter-spacing: 8px; }
+
+  @keyframes flicker {
+    0%, 95%, 100% { opacity: 1; }
+    96% { opacity: 0.8; } 97% { opacity: 1; } 98% { opacity: 0.6; } 99% { opacity: 1; }
+  }
+
+  .game-cards { display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; }
+
+  .game-card {
+    border: 2px solid var(--border); padding: 28px 24px; cursor: pointer;
+    text-align: center; width: 180px; transition: all 0.15s; position: relative;
+    background: var(--panel); overflow: hidden;
+  }
+  .game-card::before { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 0.15s; }
+
+  .game-card.snake { border-color: rgba(57,255,20,0.4); }
+  .game-card.snake::before { background: radial-gradient(circle at center, rgba(57,255,20,0.08), transparent); }
+  .game-card.snake:hover { border-color: var(--neon-green); box-shadow: 0 0 20px rgba(57,255,20,0.4), inset 0 0 20px rgba(57,255,20,0.05); transform: translateY(-4px); }
+  .game-card.snake:hover::before { opacity: 1; }
+
+  .game-card.pong { border-color: rgba(0,255,255,0.4); }
+  .game-card.pong::before { background: radial-gradient(circle at center, rgba(0,255,255,0.08), transparent); }
+  .game-card.pong:hover { border-color: var(--neon-cyan); box-shadow: 0 0 20px rgba(0,255,255,0.4), inset 0 0 20px rgba(0,255,255,0.05); transform: translateY(-4px); }
+  .game-card.pong:hover::before { opacity: 1; }
+
+  .game-card.tetris { border-color: rgba(255,0,255,0.4); }
+  .game-card.tetris::before { background: radial-gradient(circle at center, rgba(255,0,255,0.08), transparent); }
+  .game-card.tetris:hover { border-color: var(--neon-pink); box-shadow: 0 0 20px rgba(255,0,255,0.4), inset 0 0 20px rgba(255,0,255,0.05); transform: translateY(-4px); }
+  .game-card.tetris:hover::before { opacity: 1; }
+
+  .card-emoji { font-size: 40px; display: block; margin-bottom: 16px; }
+  .card-title { font-size: clamp(8px, 1.5vw, 13px); margin-bottom: 12px; }
+  .game-card.snake .card-title { color: var(--neon-green); text-shadow: 0 0 8px var(--neon-green); }
+  .game-card.pong .card-title { color: var(--neon-cyan); text-shadow: 0 0 8px var(--neon-cyan); }
+  .game-card.tetris .card-title { color: var(--neon-pink); text-shadow: 0 0 8px var(--neon-pink); }
+  .card-key { font-size: clamp(6px, 1vw, 9px); color: rgba(255,255,255,0.3); border: 1px solid rgba(255,255,255,0.2); padding: 4px 8px; display: inline-block; margin-top: 8px; }
+
+  .controls-hint { font-size: clamp(5px, 0.9vw, 8px); color: rgba(255,255,255,0.25); text-align: center; letter-spacing: 2px; line-height: 2; }
+
+  .gamepad-status { font-size: clamp(5px, 0.8vw, 8px); padding: 8px 16px; border: 1px solid; letter-spacing: 2px; }
+  .gamepad-status.connected { color: var(--neon-green); border-color: rgba(57,255,20,0.4); text-shadow: 0 0 8px var(--neon-green); }
+  .gamepad-status.disconnected { color: rgba(255,255,255,0.3); border-color: rgba(255,255,255,0.1); }
+
+  #game-screen { background: var(--darker); flex-direction: column; gap: 0; }
+
+  .game-header { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 700px; padding: 8px 16px; }
+  .game-title-bar { font-size: clamp(6px, 1.2vw, 10px); letter-spacing: 3px; }
+  .score-display { font-size: clamp(6px, 1.2vw, 10px); letter-spacing: 2px; }
+
+  .back-btn {
+    font-family: 'Press Start 2P', monospace; font-size: clamp(5px, 0.9vw, 8px);
+    background: none; border: 1px solid rgba(255,255,255,0.2); color: rgba(255,255,255,0.4);
+    padding: 6px 10px; cursor: pointer; letter-spacing: 1px; transition: all 0.1s;
+  }
+  .back-btn:hover { border-color: var(--neon-cyan); color: var(--neon-cyan); }
+
+  .game-canvas-wrapper { position: relative; border: 1px solid var(--border); }
+  .game-canvas-wrapper canvas { display: block; }
+
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; background: rgba(2,2,8,0.88); gap: 20px;
+  }
+  .overlay.hidden { display: none; }
+
+  .overlay-title { font-size: clamp(12px, 2.5vw, 22px); text-shadow: 0 0 20px currentColor; animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .overlay-score { font-size: clamp(7px, 1.2vw, 11px); color: rgba(255,255,255,0.6); }
+  .overlay-action { font-size: clamp(6px, 1vw, 9px); color: var(--neon-yellow); letter-spacing: 2px; }
+  .controls-bar { font-size: clamp(4px, 0.7vw, 7px); color: rgba(255,255,255,0.2); padding: 6px 16px; letter-spacing: 1px; text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- MENU -->
+<div id="menu" class="screen active">
+  <div class="logo">
+    <span class="logo-main">◄ RETRO ARCADE ►</span>
+    <span class="logo-sub">XBOX EDGE EDITION</span>
+  </div>
+  <div class="game-cards">
+    <div class="game-card snake" onclick="startGame('snake')">
+      <span class="card-emoji">🐍</span>
+      <div class="card-title">SNAKE</div>
+      <div class="card-key">PRESS [1]</div>
+    </div>
+    <div class="game-card pong" onclick="startGame('pong')">
+      <span class="card-emoji">🏓</span>
+      <div class="card-title">PONG</div>
+      <div class="card-key">PRESS [2]</div>
+    </div>
+    <div class="game-card tetris" onclick="startGame('tetris')">
+      <span class="card-emoji">🧱</span>
+      <div class="card-title">TETRIS</div>
+      <div class="card-key">PRESS [3]</div>
+    </div>
+  </div>
+  <div id="gamepad-status" class="gamepad-status disconnected">⬜ MANETTE NON DÉTECTÉE — CLAVIER ACTIF</div>
+  <div class="controls-hint">
+    MANETTE XBOX: D-PAD / STICK GAUCHE • BOUTON A = CONFIRMER • B = RETOUR<br>
+    CLAVIER: FLÈCHES • ESPACE = CONFIRMER • ESC = RETOUR
+  </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="game-screen" class="screen">
+  <div class="game-header">
+    <button class="back-btn" onclick="goMenu()">◄ MENU</button>
+    <div id="game-title-bar" class="game-title-bar">SNAKE</div>
+    <div id="score-display" class="score-display">SCORE: 0</div>
+  </div>
+  <div class="game-canvas-wrapper">
+    <canvas id="gameCanvas"></canvas>
+    <div id="overlay" class="overlay">
+      <div id="overlay-title" class="overlay-title">PRÊT ?</div>
+      <div id="overlay-score" class="overlay-score"></div>
+      <div id="overlay-action" class="overlay-action">▶ APPUIE SUR A / ESPACE</div>
+    </div>
+  </div>
+  <div id="controls-bar" class="controls-bar"></div>
+</div>
+
+<script>
+const COLS = 20, ROWS = 18;
+let CELL, CW, CH;
+let currentGame = null, gameLoop = null, score = 0, gameState = 'start';
+let gamepadConnected = false, prevButtons = [];
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const maxW = Math.min(window.innerWidth - 32, 700);
+  const maxH = window.innerHeight - 120;
+  CELL = Math.floor(Math.min(maxW / COLS, maxH / ROWS));
+  CW = CELL * COLS; CH = CELL * ROWS;
+  canvas.width = CW; canvas.height = CH;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const COLORS = {
+  snake:  { primary: '#39ff14', accent: '#ff3131', bg: '#050510' },
+  pong:   { primary: '#00ffff', accent: '#ffff00', bg: '#050510' },
+  tetris: { primary: '#ff00ff', accent: '#00ffff', bg: '#050510' },
+};
+
+// --- GAMEPAD ---
+window.addEventListener('gamepadconnected', () => setGamepadStatus(true));
+window.addEventListener('gamepaddisconnected', () => setGamepadStatus(false));
+
+function setGamepadStatus(connected) {
+  gamepadConnected = connected;
+  const el = document.getElementById('gamepad-status');
+  el.className = 'gamepad-status ' + (connected ? 'connected' : 'disconnected');
+  el.textContent = connected ? '🎮 MANETTE XBOX CONNECTÉE' : '⬜ MANETTE NON DÉTECTÉE — CLAVIER ACTIF';
+}
+
+function getGamepad() {
+  const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const g of gps) if (g) return g;
+  return null;
+}
+function buttonJustPressed(i) {
+  const gp = getGamepad(); if (!gp) return false;
+  return gp.buttons[i]?.pressed && !prevButtons[i];
+}
+function updatePrevButtons() {
+  const gp = getGamepad(); if (!gp) return;
+  prevButtons = gp.buttons.map(b => b.pressed);
+}
+function getDir() {
+  const gp = getGamepad(); if (!gp) return { x: 0, y: 0 };
+  const ax = gp.axes[0], ay = gp.axes[1], t = 0.5;
+  const dx = ax > t ? 1 : ax < -t ? -1 : 0;
+  const dy = ay > t ? 1 : ay < -t ? -1 : 0;
+  const lu = gp.buttons[12]?.pressed, ld = gp.buttons[13]?.pressed;
+  const ll = gp.buttons[14]?.pressed, lr = gp.buttons[15]?.pressed;
+  return { x: dx || (lr ? 1 : ll ? -1 : 0), y: dy || (ld ? 1 : lu ? -1 : 0) };
+}
+
+// --- KEYBOARD ---
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  if (document.getElementById('menu').classList.contains('active')) {
+    if (e.code === 'Digit1') startGame('snake');
+    if (e.code === 'Digit2') startGame('pong');
+    if (e.code === 'Digit3') startGame('tetris');
+  }
+  if (document.getElementById('game-screen').classList.contains('active')) {
+    if (e.code === 'Escape') goMenu();
+    if ((gameState === 'start' || gameState === 'over') && e.code === 'Space') beginGame();
+    if (gameState === 'playing') handleKey(e.code);
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// --- SCREENS ---
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function goMenu() {
+  cancelAnimationFrame(gameLoop); clearInterval(gameLoop);
+  clearInterval(snakeTimer); clearInterval(tTimer); clearInterval(tMoveTimer);
+  gameLoop = null; currentGame = null;
+  showScreen('menu');
+}
+function startGame(name) {
+  resizeCanvas(); currentGame = name; score = 0; gameState = 'start'; updateScore(0);
+  const c = COLORS[name];
+  const titles = { snake: '🐍 SNAKE', pong: '🏓 PONG', tetris: '🧱 TETRIS' };
+  const ctrls = {
+    snake:  'D-PAD / STICK: DIRIGER • A/ESPACE: DÉMARRER • B/ESC: MENU',
+    pong:   'D-PAD UP/DOWN: PADDLE • A/ESPACE: DÉMARRER • B/ESC: MENU',
+    tetris: 'L/R: BOUGER • UP/A: ROTATION • DOWN: CHUTE RAPIDE • B/ESC: MENU',
+  };
+  const tb = document.getElementById('game-title-bar');
+  tb.textContent = titles[name]; tb.style.color = c.primary; tb.style.textShadow = `0 0 8px ${c.primary}`;
+  document.getElementById('controls-bar').textContent = ctrls[name];
+  document.getElementById('score-display').style.color = c.accent;
+  showScreen('game-screen');
+  setOverlay('PRÊT ?', '', '▶ APPUIE SUR A / ESPACE', c.primary);
+  if (name === 'snake') initSnake();
+  if (name === 'pong') initPong();
+  if (name === 'tetris') initTetris();
+  drawFrame();
+}
+function beginGame() {
+  gameState = 'playing'; hideOverlay();
+  if (currentGame === 'snake') startSnakeLoop();
+  if (currentGame === 'pong') startPongLoop();
+  if (currentGame === 'tetris') startTetrisLoop();
+}
+function setOverlay(title, sc, action, color) {
+  document.getElementById('overlay').classList.remove('hidden');
+  const ot = document.getElementById('overlay-title');
+  ot.textContent = title; ot.style.color = color;
+  document.getElementById('overlay-score').textContent = sc;
+  document.getElementById('overlay-action').textContent = action;
+}
+function hideOverlay() { document.getElementById('overlay').classList.add('hidden'); }
+function updateScore(n) { score = n; document.getElementById('score-display').textContent = `SCORE: ${n}`; }
+
+// Input polling loop
+setInterval(() => {
+  const gp = getGamepad();
+  if (gp && !gamepadConnected) setGamepadStatus(true);
+  if (!document.getElementById('game-screen').classList.contains('active')) return;
+  if (buttonJustPressed(0) && (gameState === 'start' || gameState === 'over')) beginGame();
+  if (buttonJustPressed(1)) goMenu();
+  if (currentGame === 'snake' && gameState === 'playing') {
+    const d = getDir();
+    if (d.x === 1 && snakeDir.x === 0) snakeDirBuffer = { x: 1, y: 0 };
+    if (d.x === -1 && snakeDir.x === 0) snakeDirBuffer = { x: -1, y: 0 };
+    if (d.y === 1 && snakeDir.y === 0) snakeDirBuffer = { x: 0, y: 1 };
+    if (d.y === -1 && snakeDir.y === 0) snakeDirBuffer = { x: 0, y: -1 };
+  }
+  updatePrevButtons();
+}, 50);
+
+// --- DRAW HELPERS ---
+function drawBg(color) {
+  ctx.fillStyle = color; ctx.fillRect(0, 0, CW, CH);
+  ctx.fillStyle = 'rgba(255,255,255,0.03)';
+  for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++)
+    ctx.fillRect(x * CELL + CELL/2 - 1, y * CELL + CELL/2 - 1, 2, 2);
+}
+
+// =========================================================
+// SNAKE
+// =========================================================
+let snake, snakeDir, snakeDirBuffer, food, snakeTimer;
+
+function initSnake() {
+  snake = [{ x: 10, y: 9 }, { x: 9, y: 9 }, { x: 8, y: 9 }];
+  snakeDir = { x: 1, y: 0 }; snakeDirBuffer = { x: 1, y: 0 };
+  spawnFood();
+}
+function spawnFood() {
+  let pos;
+  do { pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) }; }
+  while (snake.some(s => s.x === pos.x && s.y === pos.y));
+  food = pos;
+}
+function startSnakeLoop() {
+  if (snakeTimer) clearInterval(snakeTimer);
+  snakeTimer = setInterval(snakeTick, 150);
+}
+function snakeTick() {
+  snakeDir = { ...snakeDirBuffer };
+  const head = { x: snake[0].x + snakeDir.x, y: snake[0].y + snakeDir.y };
+  if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) return snakeGameOver();
+  if (snake.some(s => s.x === head.x && s.y === head.y)) return snakeGameOver();
+  snake.unshift(head);
+  if (head.x === food.x && head.y === food.y) { updateScore(score + 10); spawnFood(); }
+  else snake.pop();
+  drawSnake();
+}
+function handleKey(code) {
+  if (currentGame === 'snake') {
+    if ((code === 'ArrowUp' || code === 'KeyW') && snakeDir.y === 0) snakeDirBuffer = { x: 0, y: -1 };
+    if ((code === 'ArrowDown' || code === 'KeyS') && snakeDir.y === 0) snakeDirBuffer = { x: 0, y: 1 };
+    if ((code === 'ArrowLeft' || code === 'KeyA') && snakeDir.x === 0) snakeDirBuffer = { x: -1, y: 0 };
+    if ((code === 'ArrowRight' || code === 'KeyD') && snakeDir.x === 0) snakeDirBuffer = { x: 1, y: 0 };
+  }
+  if (currentGame === 'tetris') {
+    if (code === 'ArrowLeft') tetrisMoveDir = -1;
+    if (code === 'ArrowRight') tetrisMoveDir = 1;
+    if (code === 'ArrowUp' || code === 'Space') tetrisRotate();
+    if (code === 'ArrowDown') tetrisFastDrop = true;
+  }
+}
+function drawSnake() {
+  const c = COLORS.snake; drawBg(c.bg);
+  const pulse = 0.7 + 0.3 * Math.sin(Date.now() / 200);
+  ctx.shadowBlur = 16 * pulse; ctx.shadowColor = c.accent;
+  ctx.fillStyle = c.accent;
+  ctx.fillRect(food.x * CELL + 3, food.y * CELL + 3, CELL - 6, CELL - 6);
+  ctx.shadowBlur = 0;
+  snake.forEach((seg, i) => {
+    const isHead = i === 0;
+    const alpha = isHead ? 1 : Math.max(0.4, 1 - (i / snake.length) * 0.6);
+    ctx.shadowBlur = isHead ? 16 : 4; ctx.shadowColor = c.primary;
+    ctx.fillStyle = isHead ? c.primary : `rgba(57,255,20,${alpha})`;
+    const pad = isHead ? 1 : 2;
+    ctx.fillRect(seg.x * CELL + pad, seg.y * CELL + pad, CELL - pad*2, CELL - pad*2);
+  });
+  ctx.shadowBlur = 0;
+}
+function snakeGameOver() {
+  clearInterval(snakeTimer); gameState = 'over'; drawSnake();
+  setOverlay('GAME OVER', `SCORE FINAL: ${score}`, '▶ A / ESPACE POUR REJOUER', COLORS.snake.primary);
+  setTimeout(() => { initSnake(); }, 100);
+}
+
+// =========================================================
+// PONG
+// =========================================================
+let ball, p1, p2, pongRaf;
+
+function initPong() {
+  p1 = { y: CH/2 - CELL*2, score: 0 }; p2 = { y: CH/2 - CELL*2, score: 0 };
+  resetBall();
+}
+function resetBall() {
+  ball = { x: CW/2, y: CH/2, vx: (Math.random()>0.5?1:-1)*(CELL*0.22), vy: (Math.random()*2-1)*(CELL*0.15) };
+}
+function startPongLoop() { if (pongRaf) cancelAnimationFrame(pongRaf); pongStep(); }
+function pongStep() {
+  if (gameState !== 'playing' || currentGame !== 'pong') return;
+  updatePong(); drawPong(); pongRaf = requestAnimationFrame(pongStep);
+}
+function updatePong() {
+  const paddleH = CELL*4, speed = CELL*0.18;
+  const dir = getDir();
+  if (keys['ArrowUp'] || keys['KeyW'] || dir.y === -1) p1.y -= speed * 1.8;
+  if (keys['ArrowDown'] || keys['KeyS'] || dir.y === 1) p1.y += speed * 1.8;
+  p1.y = Math.max(0, Math.min(CH - paddleH, p1.y));
+  const aiC = p2.y + paddleH/2;
+  if (aiC < ball.y - 4) p2.y += 2.5; else if (aiC > ball.y + 4) p2.y -= 2.5;
+  p2.y = Math.max(0, Math.min(CH - paddleH, p2.y));
+  ball.x += ball.vx; ball.y += ball.vy;
+  if (ball.y <= 4 || ball.y >= CH - 4) ball.vy *= -1;
+  const pw = Math.max(6, CELL * 0.7);
+  if (ball.x - 4 <= pw + CELL*0.5 && ball.y >= p1.y && ball.y <= p1.y + paddleH) {
+    ball.vx = Math.abs(ball.vx) * 1.04; ball.vy += (ball.y - (p1.y + paddleH/2)) * 0.08; updateScore(score + 1);
+  }
+  if (ball.x + 4 >= CW - pw - CELL*0.5 && ball.y >= p2.y && ball.y <= p2.y + paddleH) {
+    ball.vx = -Math.abs(ball.vx) * 1.02; ball.vy += (ball.y - (p2.y + paddleH/2)) * 0.08;
+  }
+  if (ball.x <= 0) { p2.score++; if (p2.score >= 7) return pongGameOver('IA GAGNE !'); resetBall(); }
+  if (ball.x >= CW) { p1.score++; if (p1.score >= 7) return pongGameOver('TU GAGNES !'); resetBall(); }
+  const spd = Math.sqrt(ball.vx**2 + ball.vy**2), max = CELL*0.45;
+  if (spd > max) { ball.vx = ball.vx/spd*max; ball.vy = ball.vy/spd*max; }
+}
+function drawPong() {
+  const c = COLORS.pong; drawBg(c.bg);
+  for (let y = 0; y < CH; y += CELL*1.5) { ctx.fillStyle = 'rgba(0,255,255,0.1)'; ctx.fillRect(CW/2-1, y, 2, CELL); }
+  const paddleH = CELL*4, pw = Math.max(6, CELL*0.7);
+  ctx.shadowBlur = 12; ctx.shadowColor = c.primary; ctx.fillStyle = c.primary;
+  ctx.fillRect(Math.floor(CELL*0.5), Math.floor(p1.y), pw, paddleH);
+  ctx.fillRect(Math.floor(CW - CELL*0.5 - pw), Math.floor(p2.y), pw, paddleH);
+  ctx.shadowBlur = 0;
+  ctx.shadowBlur = 18; ctx.shadowColor = c.accent; ctx.fillStyle = c.accent;
+  ctx.fillRect(Math.floor(ball.x - 4), Math.floor(ball.y - 4), 8, 8);
+  ctx.shadowBlur = 0;
+  ctx.font = `${Math.floor(CELL*1.2)}px 'Press Start 2P'`;
+  ctx.fillStyle = 'rgba(0,255,255,0.3)';
+  ctx.textAlign = 'right'; ctx.fillText(p1.score, CW/2 - CELL, CELL*1.5);
+  ctx.textAlign = 'left'; ctx.fillText(p2.score, CW/2 + CELL, CELL*1.5);
+  ctx.textAlign = 'left';
+}
+function pongGameOver(msg) {
+  cancelAnimationFrame(pongRaf); gameState = 'over'; drawPong();
+  setOverlay(msg, `TOI ${p1.score} — ${p2.score} IA`, '▶ A / ESPACE POUR REJOUER', COLORS.pong.primary);
+  setTimeout(() => { initPong(); }, 100);
+}
+
+// =========================================================
+// TETRIS
+// =========================================================
+const TC_COLS = 10, TC_ROWS = 18;
+let tBoard, tPiece, tNext, tTimer, tMoveTimer, tetrisMoveDir, tetrisFastDrop, tScore, tLevel, tLines;
+
+const PIECES = [
+  { shape: [[1,1,1,1]], color: '#00ffff' },
+  { shape: [[1,1],[1,1]], color: '#ffff00' },
+  { shape: [[0,1,0],[1,1,1]], color: '#ff00ff' },
+  { shape: [[1,0,0],[1,1,1]], color: '#ff8800' },
+  { shape: [[0,0,1],[1,1,1]], color: '#0055ff' },
+  { shape: [[0,1,1],[1,1,0]], color: '#39ff14' },
+  { shape: [[1,1,0],[0,1,1]], color: '#ff3131' },
+];
+
+function initTetris() {
+  tBoard = Array.from({ length: TC_ROWS }, () => Array(TC_COLS).fill(0));
+  tScore = 0; tLevel = 1; tLines = 0; tetrisMoveDir = 0; tetrisFastDrop = false;
+  tPiece = spawnTetPiece(); tNext = spawnTetPiece(); updateScore(0);
+}
+function spawnTetPiece() {
+  const def = PIECES[Math.floor(Math.random() * PIECES.length)];
+  return { shape: def.shape.map(r => [...r]), color: def.color, x: Math.floor(TC_COLS/2) - 1, y: 0 };
+}
+function startTetrisLoop() {
+  if (tTimer) clearInterval(tTimer); if (tMoveTimer) clearInterval(tMoveTimer);
+  tTimer = setInterval(tetrisTick, Math.max(80, 500 - (tLevel - 1) * 50));
+  tMoveTimer = setInterval(tetrisMoveStep, 100);
+}
+function tetrisMoveStep() {
+  if (gameState !== 'playing' || currentGame !== 'tetris') return;
+  const gdir = getDir(), kdir = keys['ArrowLeft'] ? -1 : keys['ArrowRight'] ? 1 : 0;
+  const dir = tetrisMoveDir || gdir.x || kdir;
+  if (dir !== 0 && tCanMove(tPiece, dir, 0)) tPiece.x += dir;
+  tetrisMoveDir = 0;
+  if (gdir.y === 1 || keys['ArrowDown']) tetrisFastDrop = true; else tetrisFastDrop = false;
+  const gp = getGamepad();
+  if (gp && (buttonJustPressed(0) || buttonJustPressed(2))) tetrisRotate();
+  updatePrevButtons();
+  drawTetris();
+}
+function tetrisTick() {
+  if (gameState !== 'playing' || currentGame !== 'tetris') return;
+  const drop = tetrisFastDrop ? 3 : 1;
+  for (let i = 0; i < drop; i++) {
+    if (tCanMove(tPiece, 0, 1)) tPiece.y++;
+    else { lockPiece(); return; }
+  }
+  drawTetris();
+}
+function tCanMove(piece, dx, dy) {
+  return piece.shape.every((row, ry) => row.every((cell, rx) => {
+    if (!cell) return true;
+    const nx = piece.x + rx + dx, ny = piece.y + ry + dy;
+    return nx >= 0 && nx < TC_COLS && ny < TC_ROWS && (ny < 0 || !tBoard[ny][nx]);
+  }));
+}
+function lockPiece() {
+  tPiece.shape.forEach((row, ry) => row.forEach((cell, rx) => {
+    if (cell) { const ny = tPiece.y + ry, nx = tPiece.x + rx; if (ny >= 0) tBoard[ny][nx] = tPiece.color; }
+  }));
+  clearTLines(); tPiece = tNext; tNext = spawnTetPiece();
+  if (!tCanMove(tPiece, 0, 0)) return tetrisGameOver();
+  drawTetris();
+}
+function clearTLines() {
+  let cleared = 0;
+  for (let y = TC_ROWS - 1; y >= 0; y--) {
+    if (tBoard[y].every(c => c !== 0)) { tBoard.splice(y, 1); tBoard.unshift(Array(TC_COLS).fill(0)); cleared++; y++; }
+  }
+  if (cleared) {
+    tScore += [0,100,300,500,800][cleared] * tLevel; tLines += cleared;
+    tLevel = Math.floor(tLines / 10) + 1; updateScore(tScore);
+  }
+}
+function tetrisRotate() {
+  const rotated = tPiece.shape[0].map((_, c) => tPiece.shape.map(r => r[c]).reverse());
+  const orig = tPiece.shape; tPiece.shape = rotated;
+  if (!tCanMove(tPiece, 0, 0)) tPiece.shape = orig;
+}
+function drawTetris() {
+  const c = COLORS.tetris;
+  const TC = Math.floor(CW / (TC_COLS + 4));
+  const boardW = TC * TC_COLS, boardH = TC * TC_ROWS;
+  const ox = Math.floor((CW - boardW - TC * 3.5) / 2), oy = Math.floor((CH - boardH) / 2);
+  drawBg(c.bg);
+  ctx.strokeStyle = 'rgba(255,0,255,0.3)'; ctx.lineWidth = 2;
+  ctx.strokeRect(ox - 2, oy - 2, boardW + 4, boardH + 4);
+  for (let y = 0; y < TC_ROWS; y++) for (let x = 0; x < TC_COLS; x++) {
+    if (tBoard[y][x]) {
+      ctx.shadowBlur = 6; ctx.shadowColor = tBoard[y][x]; ctx.fillStyle = tBoard[y][x];
+      ctx.fillRect(ox + x*TC + 1, oy + y*TC + 1, TC - 2, TC - 2);
+      ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(ox + x*TC + 1, oy + y*TC + 1, TC - 2, 3);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.02)'; ctx.fillRect(ox + x*TC + 1, oy + y*TC + 1, TC - 2, TC - 2);
+    }
+  }
+  tPiece.shape.forEach((row, ry) => row.forEach((cell, rx) => {
+    if (cell) {
+      ctx.shadowBlur = 10; ctx.shadowColor = tPiece.color; ctx.fillStyle = tPiece.color;
+      ctx.fillRect(ox + (tPiece.x + rx)*TC + 1, oy + (tPiece.y + ry)*TC + 1, TC - 2, TC - 2);
+      ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.fillRect(ox + (tPiece.x + rx)*TC + 1, oy + (tPiece.y + ry)*TC + 1, TC - 2, 3);
+    }
+  }));
+  const panelX = ox + boardW + TC * 0.5;
+  ctx.fillStyle = 'rgba(255,0,255,0.05)'; ctx.fillRect(panelX, oy, TC*3, TC*4);
+  ctx.strokeStyle = 'rgba(255,0,255,0.2)'; ctx.lineWidth = 1; ctx.strokeRect(panelX, oy, TC*3, TC*4);
+  ctx.font = `${Math.max(6, TC*0.55)}px 'Press Start 2P'`; ctx.fillStyle = 'rgba(255,0,255,0.5)';
+  ctx.fillText('NEXT', panelX + 4, oy - 4);
+  if (tNext) {
+    const nx = panelX + (TC*3 - tNext.shape[0].length*TC)/2, ny2 = oy + (TC*4 - tNext.shape.length*TC)/2;
+    tNext.shape.forEach((row, ry) => row.forEach((cell, rx) => {
+      if (cell) { ctx.fillStyle = tNext.color; ctx.fillRect(nx + rx*TC + 1, ny2 + ry*TC + 1, TC - 2, TC - 2); }
+    }));
+  }
+  ctx.font = `${Math.max(6, TC*0.5)}px 'Press Start 2P'`; ctx.fillStyle = 'rgba(255,0,255,0.4)';
+  ctx.fillText(`LVL ${tLevel}`, panelX, oy + TC*5);
+  ctx.fillText(`LIGNES`, panelX, oy + TC*5 + TC*0.8);
+  ctx.fillText(tLines, panelX, oy + TC*5 + TC*1.5);
+}
+function tetrisGameOver() {
+  clearInterval(tTimer); clearInterval(tMoveTimer); gameState = 'over'; drawTetris();
+  setOverlay('GAME OVER', `SCORE: ${tScore} | LVL: ${tLevel}`, '▶ A / ESPACE POUR REJOUER', COLORS.tetris.primary);
+  setTimeout(() => { initTetris(); }, 100);
+}
+
+function drawFrame() {
+  if (!currentGame) return;
+  if (currentGame === 'snake') drawSnake();
+  if (currentGame === 'pong') drawPong();
+  if (currentGame === 'tetris') drawTetris();
+}
+</script>
+</body>
+</html>
